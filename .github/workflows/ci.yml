@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --python ${{ matrix.python }}
+      - name: Tests
+        run: uv run pytest -q
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Types
+        run: uv run mypy
+
+  # The engine claims to need nothing but the standard library. A claim like
+  # that rots the moment someone adds a convenient import, so it is checked in
+  # an environment where there is nothing else to import.
+  no-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the package alone, with no extras and no dev group
+        run: pip install .
+      - name: Compile a schema and mask a vector using only the stdlib
+        run: |
+          python - <<'PY'
+          from stencil import Stencil, Vocabulary
+          vocab = Vocabulary.from_strings(['{', '}', '"', 'a', ':', '1'])
+          stencil = Stencil.from_schema(
+              {"type": "object", "properties": {"a": {"type": "integer"}},
+               "required": ["a"]},
+              vocab,
+          )
+          logits = [0.0] * vocab.size
+          stencil.mask_into(stencil.initial_state(), logits, blocked=float('-inf'))
+          assert sum(v == 0.0 for v in logits) == 1, logits
+          print("engine works with zero dependencies")
+          PY
