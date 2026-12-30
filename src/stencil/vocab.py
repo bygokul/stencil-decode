@@ -57,10 +57,8 @@ class VocabularyError(ValueError):
 class Vocabulary:
     """Token ids and their byte strings, plus a trie over them.
 
-    ``specials`` are ids that do not stand for literal text -- ``<|endoftext|>``
-    and friends. They are excluded from the trie entirely: allowing a control
-    token because its *spelling* happened to fit the pattern is the kind of bug
-    that only shows up in production output.
+    The trie excludes ``eos_id`` and every ID in ``specials``. A control token
+    cannot stand for text even when its spelling matches the pattern.
     """
 
     tokens: Mapping[int, bytes]
@@ -82,7 +80,7 @@ class Vocabulary:
         self._children = [{}]
         self._terminal = [None]
         for token_id, data in self.tokens.items():
-            if token_id in self.specials or not data:
+            if token_id == self.eos_id or token_id in self.specials or not data:
                 continue
             node = 0
             for byte in data:

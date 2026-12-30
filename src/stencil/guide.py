@@ -138,9 +138,16 @@ class Stencil:
             for token_id in ids:
                 logits[token_id] = blocked
             return
+        if hasattr(logits, "index_select"):
+            # A scalar tensor index gives a view. Indexing with a list copies the scores.
+            tensor: Any = logits
+            kept = tensor[ids]
+            tensor[:] = blocked
+            tensor[ids] = kept
+            return
         saved = [logits[t] for t in ids]
         try:
-            # numpy and torch broadcast a scalar across the slice; a plain list
+            # NumPy broadcasts a scalar across the slice. A plain list
             # rejects it, and the fallback is still one C-level store.
             logits[:] = blocked  # type: ignore[call-overload]
         except (TypeError, ValueError):

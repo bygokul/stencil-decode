@@ -113,16 +113,17 @@ class TokenIndex:
         return self._build_by_trie(state)
 
     def _build_by_scan(self, state: int) -> dict[int, int]:
-        """Try every token in turn. Wins when there is nothing to prune."""
+        """Try each canonical text token when there is little to prune."""
         walk = self.dfa.walk
         out: dict[int, int] = {}
-        for token_id, data in self.vocab.tokens.items():
-            if not data:
-                continue
-            end = walk(state, data)
+        # Trie terminals already exclude control tokens and duplicate spellings.
+        tokens = self.vocab.tokens
+        order = self.vocab._order
+        for token_id in order:
+            end = walk(state, tokens[token_id])
             if end is not None:
                 out[token_id] = end
-        self.stats.tokens_scanned += len(self.vocab.tokens)
+        self.stats.tokens_scanned += len(order)
         return out
 
     def _build_by_trie(self, state: int) -> dict[int, int]:

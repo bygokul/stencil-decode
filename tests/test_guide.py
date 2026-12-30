@@ -129,6 +129,46 @@ def test_the_bitmask_matches_the_mask(vocab: Vocabulary) -> None:
     assert sum(bits) == len(stencil.allowed(state))
 
 
+def test_masks_allow_only_the_canonical_token_until_eos() -> None:
+    vocab = Vocabulary.from_strings(["a", "a", "<eos>", "<pad>", ""], eos_id=2, specials=[3])
+    generation = Stencil.from_regex(r".{5}", vocab).start()
+
+    def check_mask(expected: list[int]) -> None:
+        assert list(generation.bitmask()) == expected
+        logits = [1.0] * vocab.size
+        generation.mask_into(logits, blocked=0.0)
+        assert logits == expected
+
+    for _ in range(5):
+        check_mask([1, 0, 0, 0, 0])
+        with pytest.raises(ConstraintViolation, match="EOS"):
+            generation.accept(2)
+        generation.accept(0)
+
+    check_mask([0, 0, 1, 0, 0])
+    generation.accept(2)
+    assert generation.stopped and generation.text == "aaaaa"
+
+
+@pytest.mark.parametrize("backend", ["list", "numpy", "torch"])
+@pytest.mark.parametrize("pattern", ["[ac]", "z"])
+def test_sparse_mask_preserves_allowed_scores(backend: str, pattern: str) -> None:
+    vocab = Vocabulary.from_strings(["a", "b", "c", "d", "e"])
+    generation = Stencil.from_regex(pattern, vocab).start()
+    scores = [1.25, -2.0, 3.75, 4.0, 5.0]
+    logits = scores.copy()
+    if backend == "torch":
+        logits = pytest.importorskip("torch").tensor(scores)
+    elif backend == "numpy":
+        logits = pytest.importorskip("numpy").array(scores)
+
+    generation.mask_into(logits)
+
+    blocked = float("-inf")
+    expected = [1.25, blocked, 3.75, blocked, blocked] if pattern == "[ac]" else [blocked] * 5
+    assert list(logits) == expected
+
+
 def test_choices_constrain_a_classifier_exactly(vocab: Vocabulary) -> None:
     """The case where constrained decoding is most obviously right.
 

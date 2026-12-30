@@ -88,6 +88,18 @@ def test_the_two_build_strategies_agree_exactly() -> None:
             )
 
 
+def test_scan_and_trie_use_the_same_canonical_text_tokens() -> None:
+    # The literal spelling of EOS is also available as an ordinary token.
+    pieces = ["<eos>", "<eos>", "a", "a", "<pad>", "", "\n"]
+    for specials in ([0, 4], [4]):
+        vocab = Vocabulary.from_strings(pieces, eos_id=0, specials=specials)
+        index = TokenIndex(compile_pattern(r".{5}"), vocab)
+        scanned = index._build_by_scan(index.start)
+        assert set(scanned) == {1, 2}
+        assert scanned == index._build_by_trie(index.start)
+        assert index.stats.tokens_scanned == 3  # newline was tried but rejected by dot
+
+
 def test_the_wholesale_shortcut_is_only_armed_where_it_can_fire() -> None:
     """A self-looping string body arms it; a length-counting chain does not.
 

@@ -101,7 +101,9 @@ The same principle refuses `minimum: 18`. A DFA counts states, not values; there
 
 ### 3. Stopping is a separate question from continuing
 
-`allowed()` never contains EOS. `may_stop()` answers that separately.
+Both the scan and the trie skip special tokens and empty pieces. If several text tokens spell the same bytes, only the lowest eligible ID is kept.
+
+`allowed()` lists the text tokens that can come next. `may_stop()` tells you whether the output is complete. The mask enables the end-of-sequence token (EOS) only when `may_stop()` is true, even if you omit `eos_id` from `specials`.
 
 Folding them together is how a constrained decoder emits `{"name":"Ada"` — a perfectly valid *prefix* and an invalid *document*. The mask must permit EOS only in an accepting state, and the two questions have different answers in almost every state. ([test](tests/test_index.py))
 
@@ -155,7 +157,7 @@ Doing it one way for both costs ~5 ms per sampled token — *more than the forwa
 
 A decoder that silently masks 99% of the vocabulary is very hard to debug when it masks the wrong 99%. It looks like a model problem — generation stalls, output goes stilted — when the cause is a schema that says something slightly different from what you meant.
 
-So every decision replays:
+Use `explain()` to trace a token’s bytes through the automaton. Use `bitmask()` to check whether a particular ID can be sampled. The byte trace alone cannot distinguish a control token from ordinary text with the same spelling.
 
 ```python
 >>> generation.explain(token_id)
@@ -163,7 +165,7 @@ BLOCK    1904 b'true'   blocked at byte 0 ('t'); after b'' this state
                         accepts '0'-'9' '}'
 ```
 
-and a stuck generation is diagnosed rather than looped on. A minimised DFA cannot dead-end — minimisation removes every state that cannot reach an accepting one — so "no legal token" means something specific: the *vocabulary* cannot spell what the constraint demands. Saying that beats blaming the model. ([test](tests/test_explain.py))
+If a generation gets stuck, `why_stuck()` can show which bytes the automaton expects and whether the vocabulary can spell them. ([test](tests/test_explain.py))
 
 ---
 
@@ -191,7 +193,7 @@ tests/test_fuzz.py
 Plus the property a streaming consumer actually depends on: **no adversarial walk can ever leave a valid prefix.** A sampler picks whatever it likes inside the mask, including the most perverse choice available, and the output is a valid prefix at *every* step — strictly stronger than "the final output parses". ([test](tests/test_guide.py))
 
 ```bash
-uv run pytest -q          # 109 tests, no model or network needed
+uv run pytest -q          # no model or network needed
 uv run mypy               # strict
 uv run ruff check .
 ```
@@ -208,7 +210,7 @@ uv run ruff check .
 | `sentiment` | 50 | 15 ms | 0.05 ms | 0.001 s |
 | `ticket` | 507 | 427 ms | 0.49 ms | 3.5 s |
 
-Per-step mask latency, warm: **0.05–1.3 ms/token**.
+The earlier benchmark, recorded in the README at `b5d9685`, reported **0.05–1.3 ms/token** for a warm mask on a Python list. The tensor path was outside that measurement.
 
 `ticket` is the expensive one, and the reason is worth knowing: `maxLength: 60` turns a string into 60 counting states. Bounded strings are the single biggest driver of automaton size — drop the bound and the same schema compiles to a fraction of that. Reproduce with `python scripts/bench.py --model`.
 
@@ -227,7 +229,7 @@ Per-step mask latency, warm: **0.05–1.3 ms/token**.
 
 [Outlines](https://github.com/dottxt-ai/outlines) established the FSM-over-vocabulary approach this builds on; [XGrammar](https://github.com/mlc-ai/xgrammar) and [llguidance](https://github.com/guidance-ai/llguidance) push it much further on speed, and both handle full context-free grammars rather than only the regular subset.
 
-What this does differently is stay legible. The engine is a few hundred lines of dependency-free Python you can read in an afternoon; the correctness claim is a differential fuzz harness against an independent oracle rather than an assertion; and every masking decision can be replayed byte by byte and explained. It is a study of the technique, not a replacement for the production implementations.
+Stencil keeps the core small enough to study. You can trace byte transitions to see where a token stops matching and run the differential tests against an independent reference implementation.
 
 ## License
 
