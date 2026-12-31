@@ -230,7 +230,9 @@ class Generation:
     # -- writing -----------------------------------------------------------
 
     def accept(self, token_id: int) -> Generation:
-        """Advance by one sampled token. Returns self so calls can chain."""
+        """Advance by one token and return self. No further tokens are valid after EOS."""
+        if self.stopped:
+            raise ConstraintViolation("Cannot accept another token after EOS")
         if token_id == self.stencil.vocab.eos_id:
             if not self.may_stop():
                 raise ConstraintViolation(

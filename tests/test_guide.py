@@ -98,6 +98,18 @@ def test_eos_is_blocked_until_the_output_is_complete(vocab: Vocabulary) -> None:
         generation.accept(vocab.eos_id)
 
 
+@pytest.mark.parametrize("extra", [0, 1], ids=["text", "second-eos"])
+def test_generation_rejects_tokens_after_eos(extra: int) -> None:
+    vocab = Vocabulary.from_strings(["a", "<eos>"], eos_id=1)
+    generation = Stencil.from_regex("a+", vocab).start().feed([0, 1])
+    finished = generation.copy()
+
+    with pytest.raises(ConstraintViolation, match="after EOS"):
+        generation.accept(extra)
+
+    assert generation == finished
+
+
 def test_accepting_an_illegal_token_raises_rather_than_resetting(vocab: Vocabulary) -> None:
     """If this fires, the sampler ignored the mask -- which must not be hidden.
 
