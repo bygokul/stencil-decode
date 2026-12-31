@@ -23,7 +23,7 @@ try:
     from rich.table import Table
 except ModuleNotFoundError:  # pragma: no cover - the CLI is an optional extra
     print(
-        "The CLI needs the `cli` extra: pip install 'stencil-decode[cli]'",
+        "From the stencil-decode checkout, run: uv sync --frozen --no-dev --extra cli",
         file=sys.stderr,
     )
     raise SystemExit(1) from None
@@ -69,7 +69,8 @@ def _vocab(tokenizer: str | None) -> Vocabulary | None:
         from transformers import AutoTokenizer
     except ModuleNotFoundError:
         errors.print(
-            "[red]--tokenizer needs the `hf` extra:[/red] pip install 'stencil-decode[hf]'"
+            "[red]--tokenizer needs the hf extra.[/red] From the stencil-decode checkout, run: "
+            "uv sync --frozen --no-dev --extra cli --extra hf"
         )
         raise typer.Exit(2) from None
     return Vocabulary.from_huggingface(AutoTokenizer.from_pretrained(tokenizer))

@@ -12,10 +12,24 @@ rejected at byte 10
 
 No API keys, no server, no model required to use the engine or run its tests. The core has **zero runtime dependencies** — a regex, an automaton and a vocabulary trie need nothing but the standard library.
 
+## Try it
+
+Use Git and [uv](https://docs.astral.sh/uv/) to run the CLI from this checkout.
+The first run downloads dependencies. This example uses only a regular expression.
+
 ```bash
-pip install stencil-decode          # engine + CLI
-pip install 'stencil-decode[hf]'    # + transformers integration
+git clone https://github.com/bygokul/stencil-decode.git
+cd stencil-decode
+uv run --frozen --no-dev --extra cli stencil check --regex '[a-z]+' hello
 ```
+
+Try `hello2` instead. The check rejects the digit at byte 5 and exits with status 1.
+
+### Optional model integration
+
+From the same directory, run `uv sync --frozen --no-dev --extra cli --extra hf`
+and use the resulting virtual environment for the example below. This downloads
+larger dependencies. Running the example also downloads model weights.
 
 ```python
 from transformers import AutoTokenizer, AutoModelForCausalLM
