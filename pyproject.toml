@@ -29,8 +29,8 @@ cli = ["typer>=0.12", "rich>=13.7"]
 stencil = "stencil.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/GokulRaj2210/stencil-decode"
-Source = "https://github.com/GokulRaj2210/stencil-decode"
+Homepage = "https://github.com/bygokul/stencil-decode"
+Source = "https://github.com/bygokul/stencil-decode"
 
 [dependency-groups]
 dev = [
